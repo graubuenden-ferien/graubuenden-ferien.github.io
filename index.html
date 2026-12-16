@@ -4,9 +4,134 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Graubünden Ferien Repositories</title>
+<title>Module – Graubünden Ferien</title>
+<style>
+  /* GRF web fonts - loaded from graubuenden.ch */
+  @font-face{font-family:"CircularGraubuendenWeb";src:url("https://www.graubuenden.ch/themes/tonic/dist/fonts/CirculargraubuendenWeb-Book.woff2") format("woff2"),url("https://www.graubuenden.ch/themes/tonic/dist/fonts/CirculargraubuendenWeb-Book.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+  @font-face{font-family:"CircularGraubuendenWeb";src:url("https://www.graubuenden.ch/themes/tonic/dist/fonts/CirculargraubuendenWeb-Bold.woff2") format("woff2"),url("https://www.graubuenden.ch/themes/tonic/dist/fonts/CirculargraubuendenWeb-Bold.woff") format("woff");font-weight:600 700;font-style:normal;font-display:swap}
+  @font-face{font-family:"TheMix";src:url("https://www.graubuenden.ch/themes/tonic/dist/fonts/TheMix_500_.woff2") format("woff2"),url("https://www.graubuenden.ch/themes/tonic/dist/fonts/TheMix_500_.woff") format("woff");font-weight:400 500;font-style:normal;font-display:swap}
+  @font-face{font-family:"TheMix";src:url("https://www.graubuenden.ch/themes/tonic/dist/fonts/TheMix_700_.woff2") format("woff2"),url("https://www.graubuenden.ch/themes/tonic/dist/fonts/TheMix_700_.woff") format("woff");font-weight:600 700;font-style:normal;font-display:swap}
+  :root{
+    --font-circular:"CircularGraubuendenWeb","Circular Std","CircularStd","DM Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    --font-mix:"TheMix","TheMixOsF","TheMix Plain","Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif;
+    --ink:#191813; --muted:#474642;
+    --granit:#79775F; --granit-hover:#666450;
+    --granit-25:#E0DFD9; --granit-10:#F2F2F0; --granit-5:#F9F9F7;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:var(--font-circular);color:var(--ink);background:#fff;font-size:16px;line-height:1.5}
+  .page{max-width:1100px;margin:0 auto;padding:28px 20px 48px}
+  .page-intro{margin:0 0 32px}
+  .topline{margin:0;color:var(--ink);font-family:var(--font-circular);font-size:clamp(32px,3.6vw,42px);font-weight:700;letter-spacing:-.02em;line-height:1.24}
+  .title{margin:2px 0 0;color:var(--ink);font-family:var(--font-mix);font-size:clamp(32px,3.5vw,40px);font-weight:400;letter-spacing:0;line-height:1.25}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;list-style:none;margin:0;padding:0}
+  .tiles li{min-width:0}
+  .tile{display:flex;flex-direction:column;gap:8px;height:100%;min-width:0;padding:20px;border:1px solid var(--granit-25);border-radius:0;background:var(--granit-5);color:inherit;text-decoration:none}
+  .tile:hover{border-color:var(--granit-hover);background:var(--granit-10)}
+  .tile:focus-visible{outline:2px solid var(--granit-hover);outline-offset:2px}
+  .tile h2{margin:0;font-size:20px;line-height:24px;font-weight:700;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
+  .tile p{margin:0;font-size:16px;line-height:24px;color:var(--muted);overflow-wrap:anywhere}
+  .tile .go{margin-top:auto;padding-top:8px;font-size:15px;line-height:22px;font-weight:700;color:var(--granit-hover)}
+  .tile .meta{font-size:12px;line-height:16px;color:var(--muted)}
+  .status{margin:0;color:var(--muted);font-size:16px;line-height:24px}
+  .status a{color:var(--granit-hover)}
+  @media (max-width:760px){
+    .page{padding:20px 16px 40px}
+    .page-intro{margin-bottom:24px}
+    .topline{font-size:clamp(32px,9vw,40px)}
+    .title{font-size:clamp(30px,8vw,36px)}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .tile{transition:background-color .15s,border-color .15s}
+  }
+</style>
 </head>
 <body>
-Graubünden Ferien Repositories
+<div class="page">
+  <header class="page-intro">
+    <p class="topline">Aus der Werkstatt.</p>
+    <h1 class="title">Module von Graubünden Ferien</h1>
+  </header>
+
+  <main>
+    <p class="status" id="status" role="status">Module werden geladen …</p>
+    <ul class="tiles" id="list" aria-label="Veröffentlichte Module"></ul>
+  </main>
+</div>
+
+<script>
+/* Zeigt alle öffentlichen Repositories der Organisation, bei denen GitHub Pages aktiv ist.
+   Neue Module erscheinen automatisch, sobald Pages aktiviert ist.
+   Ausblenden: dem Repository das Topic "nicht-listen" geben. */
+const ORG = 'graubuenden-ferien';
+const SELF = (ORG + '.github.io').toLowerCase();   // diese Startseite wird nicht aufgelistet
+const HIDE_TOPIC = 'nicht-listen';
+const CACHE_KEY = 'repos-index-v1', CACHE_MS = 10 * 60 * 1000;
+
+const listEl = document.getElementById('list');
+const statusEl = document.getElementById('status');
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pretty = n => { const s = String(n).replace(/[-_]+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+function pick(repos){
+  return (repos || [])
+    .filter(r => r && r.has_pages && !r.private && !r.archived && !r.disabled
+      && String(r.name).toLowerCase() !== SELF
+      && !(r.topics || []).includes(HIDE_TOPIC))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+function tile(r){
+  const d = r.pushed_at ? new Date(r.pushed_at) : null;
+  const date = d && !isNaN(d) ? d.toLocaleDateString('de-CH') : '';
+  const href = '/' + encodeURIComponent(r.name) + '/';
+  return `<li><a class="tile" href="${esc(href)}">
+    <h2>${esc(pretty(r.name))}</h2>
+    ${r.description ? `<p>${esc(r.description)}</p>` : ''}
+    <span class="go">Modul öffnen <span aria-hidden="true">→</span></span>
+    ${date ? `<span class="meta">Zuletzt aktualisiert: ${esc(date)}</span>` : ''}
+  </a></li>`;
+}
+
+function render(items){
+  if(!items.length){ listEl.innerHTML = ''; statusEl.hidden = false; statusEl.textContent = 'Noch keine Module veröffentlicht.'; return; }
+  statusEl.hidden = true;
+  listEl.innerHTML = items.map(tile).join('');
+}
+
+async function fetchAll(){
+  let all = [];
+  for(let page = 1; page <= 5; page++){
+    const res = await fetch(`https://api.github.com/orgs/${ORG}/repos?type=public&per_page=100&page=${page}`,
+      {headers:{'Accept':'application/vnd.github+json'}});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const part = await res.json();
+    all = all.concat(part);
+    if(part.length < 100) break;
+  }
+  return all;
+}
+
+const readCache = () => { try{ return JSON.parse(localStorage.getItem(CACHE_KEY)); }catch(e){ return null; } };
+const writeCache = d => { try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t: Date.now(), d})); }catch(e){} };
+
+(async function(){
+  const c = readCache();
+  if(c && Date.now() - c.t < CACHE_MS){ render(pick(c.d)); return; }
+  try{
+    const data = await fetchAll();
+    writeCache(data);
+    render(pick(data));
+  }catch(e){
+    if(c){ render(pick(c.d)); return; }    // älterer Stand ist besser als nichts
+    listEl.innerHTML = '';
+    statusEl.hidden = false;
+    statusEl.innerHTML = 'Die Liste konnte gerade nicht geladen werden. Bitte versuche es später noch einmal oder öffne <a href="https://github.com/' + ORG + '">die Organisation auf GitHub</a>.';
+  }
+})();
+</script>
 </body>
 </html>
